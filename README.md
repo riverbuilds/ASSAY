@@ -1,4 +1,4 @@
-# Assay
+# ASSAY
 
 Paste in a website URL and Assay tells you what that site is actually costing the planet — not a guess, a real measurement.
 
