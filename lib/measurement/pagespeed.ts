@@ -1,4 +1,5 @@
 import { pageSpeedResponseSchema } from "./schemas";
+import { extractWaterfall, WaterfallData } from "./waterfall";
 
 export interface OptimizationOpportunity {
   id: string;
@@ -11,6 +12,7 @@ export interface PageSpeedResult {
   totalByteWeight: number;
   performanceScore: number | null;
   opportunities: OptimizationOpportunity[];
+  waterfall: WaterfallData;
 }
 
 export async function runPageSpeed(url: string): Promise<PageSpeedResult> {
@@ -80,9 +82,12 @@ export async function runPageSpeed(url: string): Promise<PageSpeedResult> {
   }
   opportunities.sort((a, b) => b.overallSavingsBytes - a.overallSavingsBytes);
 
+  const waterfall = extractWaterfall(rawJson);
+
   return {
     totalByteWeight,
     performanceScore,
     opportunities,
+    waterfall,
   };
 }

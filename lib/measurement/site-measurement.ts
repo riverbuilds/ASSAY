@@ -1,14 +1,14 @@
 import { OptimizationOpportunity, PageSpeedResult } from "./pagespeed";
 import { GreenCheckResult } from "./green-web";
 import { BENCHMARKS, percentVsAverage } from "./benchmarks";
+import { WaterfallData } from "./waterfall";
 
 // The single normalized shape everything downstream reads from — nothing
 // downstream (pre-analysis, the AI prompt, the UI) should reach back into
-// raw PSI or GWF JSON. Today this holds only the summary-level fields the
-// app already captures; Tier 1.1 extends it with the full resource
-// waterfall (network-requests, resource-summary, third-party grouping, the
-// *-insight audits) without changing this file's role as the one boundary
-// everything else depends on.
+// raw PSI or GWF JSON. `waterfall` holds the full resource waterfall
+// (network-requests, resource-summary, third-party grouping by entity, the
+// *-insight audit findings) added at Tier 1.1; everything else is the
+// summary-level data the app captured before that.
 export interface SiteMeasurement {
   url: string;
   hostname: string;
@@ -21,6 +21,7 @@ export interface SiteMeasurement {
     averageBytes: number;
     percentVsAverage: number;
   };
+  waterfall: WaterfallData;
 }
 
 export function assembleSiteMeasurement(input: {
@@ -42,5 +43,6 @@ export function assembleSiteMeasurement(input: {
       averageBytes: BENCHMARKS.average,
       percentVsAverage: percentVsAverage(input.pageSpeed.totalByteWeight),
     },
+    waterfall: input.pageSpeed.waterfall,
   };
 }
