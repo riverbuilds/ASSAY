@@ -1,93 +1,27 @@
 "use client";
 
 import { useRef, useState, FormEvent } from "react";
-import Gauge from "./components/Gauge";
-
-interface Opportunity {
-  id: string;
-  title: string;
-  description: string;
-  overallSavingsBytes: number;
-}
-
-interface AuditResult {
-  url: string;
-  hostname: string;
-  performanceScore: number | null;
-  totalByteWeight: number;
-  co2GramsPerVisit: number;
-  greenHosting: {
-    green: boolean;
-    hostedBy: string | null;
-    inconclusive: boolean;
-  };
-  benchmark: {
-    averageBytes: number;
-    percentVsAverage: number;
-  };
-  opportunities: Opportunity[];
-  ai: {
-    summary: string;
-    recommendations: {
-      title: string;
-      explanation: string;
-      estimatedSavingsKB: number;
-    }[];
-  } | null;
-  aiError: string | null;
-}
-
-type StepId = "validate" | "pagespeed" | "greenhost" | "co2" | "benchmark" | "synthesis";
-type StepStatus = "pending" | "active" | "done" | "error";
-
-const STEPS: { id: StepId; label: string; note?: string }[] = [
-  { id: "validate", label: "VALIDATE URL" },
-  { id: "pagespeed", label: "PAGESPEED SCAN", note: "up to 30s" },
-  { id: "greenhost", label: "GREEN HOST CHECK" },
-  { id: "co2", label: "CO2 CALCULATION" },
-  { id: "benchmark", label: "BENCHMARK COMPARE" },
-  { id: "synthesis", label: "AI SYNTHESIS" },
-];
-
-function initialSteps(): Record<StepId, StepStatus> {
-  return {
-    validate: "pending",
-    pagespeed: "pending",
-    greenhost: "pending",
-    co2: "pending",
-    benchmark: "pending",
-    synthesis: "pending",
-  };
-}
-
-function formatBytes(bytes: number) {
-  if (bytes >= 1_000_000) return `${(bytes / 1_000_000).toFixed(2)} MB`;
-  return `${(bytes / 1000).toFixed(0)} KB`;
-}
-
-function scanId(d: Date) {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `AS-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(
-    d.getHours()
-  )}${pad(d.getMinutes())}`;
-}
+import { StageId, StageStatus, initialStageStatuses, AuditStreamEvent } from "@/lib/audit/stages";
+import { AuditResult } from "@/lib/audit/types";
+import StepTracker from "./components/StepTracker";
+import ResultsPanel from "./components/ResultsPanel";
 
 type Phase = "idle" | "running" | "done" | "error";
 
 export default function Home() {
   const [url, setUrl] = useState("");
   const [phase, setPhase] = useState<Phase>("idle");
-  const [steps, setSteps] = useState<Record<StepId, StepStatus>>(initialSteps());
+  const [steps, setSteps] = useState<Record<StageId, StageStatus>>(initialStageStatuses());
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AuditResult | null>(null);
   const [completedAt, setCompletedAt] = useState<Date | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  function handleEvent(evt: any) {
+  function handleEvent(evt: AuditStreamEvent) {
     if (evt.type === "step") {
       setSteps((prev) => ({
         ...prev,
-        [evt.id as StepId]: evt.status === "start" ? "active" : evt.status === "done" ? "done" : "error",
+        [evt.id]: evt.status === "start" ? "active" : evt.status === "done" ? "done" : "error",
       }));
     } else if (evt.type === "result") {
       setResult(evt.data as AuditResult);
@@ -107,7 +41,7 @@ export default function Home() {
     setPhase("running");
     setError(null);
     setResult(null);
-    setSteps(initialSteps());
+    setSteps(initialStageStatuses());
 
     try {
       const res = await fetch("/api/audit", {
@@ -165,7 +99,7 @@ export default function Home() {
     setPhase("idle");
     setResult(null);
     setError(null);
-    setSteps(initialSteps());
+    setSteps(initialStageStatuses());
     requestAnimationFrame(() => inputRef.current?.focus());
   }
 
@@ -225,56 +159,8 @@ export default function Home() {
           </p>
         )}
 
-        {/* step tracker */}
-        {runningOrDone && (
-          <div className="mt-8 flex flex-col gap-2.5">
-            {STEPS.map((s) => {
-              const status = steps[s.id];
-              return (
-                <div key={s.id} className="flex items-center gap-3">
-                  <span
-                    aria-hidden
-                    className={`inline-block h-[7px] w-[7px] rounded-full shrink-0 ${
-                      status === "active" ? "motion-safe:animate-pulse" : ""
-                    }`}
-                    style={{
-                      backgroundColor:
-                        status === "done"
-                          ? "var(--color-good)"
-                          : status === "error"
-                          ? "var(--color-flag)"
-                          : status === "active"
-                          ? "var(--color-text-muted)"
-                          : "transparent",
-                      border:
-                        status === "pending" ? "1px solid var(--color-border)" : "none",
-                    }}
-                  />
-                  <span
-                    className="font-mono text-[11px] tracking-[0.1em]"
-                    style={{
-                      color:
-                        status === "pending"
-                          ? "var(--color-text-muted)"
-                          : status === "error"
-                          ? "var(--color-flag)"
-                          : "var(--color-text)",
-                    }}
-                  >
-                    {s.label}
-                  </span>
-                  {status === "active" && s.note && (
-                    <span className="font-mono text-[11px] text-[var(--color-text-muted)]">
-                      &mdash; {s.note}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
+        {runningOrDone && <StepTracker steps={steps} />}
 
-        {/* error panel */}
         {phase === "error" && error && (
           <div className="mt-8 rounded-[4px] border border-[var(--color-flag)] bg-[var(--color-flag)]/[0.06] px-4 py-4">
             <div className="font-mono text-[11px] tracking-[0.12em] text-[var(--color-flag)] mb-1.5">
@@ -284,193 +170,8 @@ export default function Home() {
           </div>
         )}
 
-        {/* results */}
         {phase === "done" && result && (
-          <div className="mt-10 flex flex-col gap-10 motion-safe:animate-[fadeIn_0.35s_ease-out]">
-            <div className="flex items-center justify-between border-b border-[var(--color-border)] pb-3">
-              <button
-                type="button"
-                onClick={newScan}
-                className="font-mono text-[11px] tracking-[0.1em] text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-colors rounded-[2px]"
-              >
-                &lsaquo; NEW SCAN
-              </button>
-              <div className="font-mono text-[11px] tracking-[0.05em] text-[var(--color-text-muted)] text-right">
-                {result.hostname}
-                {completedAt && <span className="ml-2 opacity-70">{scanId(completedAt)}</span>}
-              </div>
-            </div>
-
-            {/* hero metric */}
-            <div>
-              <div className="font-mono text-[11px] tracking-[0.14em] text-[var(--color-text-muted)] mb-1">
-                CO2 / VISIT
-              </div>
-              <div className="font-mono font-semibold tabular-nums leading-none text-[clamp(2.75rem,10vw,4.5rem)]">
-                {result.co2GramsPerVisit.toFixed(3)}
-                <span className="text-[0.4em] ml-2 font-medium text-[var(--color-text-muted)]">g</span>
-              </div>
-              <div className="font-mono text-[11px] text-[var(--color-text-muted)] mt-2">
-                Sustainable Web Design model
-                {result.greenHosting.inconclusive
-                  ? " · green hosting check inconclusive, treated as non-green"
-                  : result.greenHosting.green
-                  ? " · green-hosted"
-                  : " · not green-hosted"}
-              </div>
-            </div>
-
-            {/* gauge */}
-            <div>
-              <div className="font-mono text-[11px] tracking-[0.14em] text-[var(--color-text-muted)] mb-3">
-                PAGE WEIGHT VS. BENCHMARK
-              </div>
-              <Gauge
-                valueBytes={result.totalByteWeight}
-                benchmarkBytes={result.benchmark.averageBytes}
-              />
-              <div className="font-mono text-[11px] text-[var(--color-text-muted)] mt-1">
-                {result.benchmark.percentVsAverage >= 0 ? "+" : ""}
-                {result.benchmark.percentVsAverage.toFixed(0)}% vs. the {formatBytes(
-                  result.benchmark.averageBytes
-                )} average page
-              </div>
-            </div>
-
-            {/* stat strip */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-px bg-[var(--color-border)] rounded-[4px] overflow-hidden">
-              <div className="bg-[var(--color-surface)] px-4 py-3.5 flex flex-col gap-1">
-                <span className="font-mono text-[10px] tracking-[0.12em] text-[var(--color-text-muted)]">
-                  PERF SCORE
-                </span>
-                <span className="font-mono text-lg tabular-nums">
-                  {result.performanceScore !== null
-                    ? Math.round(result.performanceScore * 100)
-                    : "—"}
-                </span>
-              </div>
-              <div className="bg-[var(--color-surface)] px-4 py-3.5 flex flex-col gap-1">
-                <span className="font-mono text-[10px] tracking-[0.12em] text-[var(--color-text-muted)]">
-                  GREEN HOSTING
-                </span>
-                <span className="flex items-center gap-2 font-mono text-lg">
-                  <span
-                    aria-hidden
-                    className="inline-block h-2 w-2 rounded-full"
-                    style={{
-                      backgroundColor: result.greenHosting.inconclusive
-                        ? "var(--color-text-muted)"
-                        : result.greenHosting.green
-                        ? "var(--color-good)"
-                        : "var(--color-flag)",
-                    }}
-                  />
-                  {result.greenHosting.inconclusive
-                    ? "N/A"
-                    : result.greenHosting.green
-                    ? "YES"
-                    : "NO"}
-                </span>
-                {result.greenHosting.hostedBy && (
-                  <span className="text-xs text-[var(--color-text-muted)]">
-                    {result.greenHosting.hostedBy}
-                  </span>
-                )}
-              </div>
-              <div className="bg-[var(--color-surface)] px-4 py-3.5 flex flex-col gap-1">
-                <span className="font-mono text-[10px] tracking-[0.12em] text-[var(--color-text-muted)]">
-                  PAGE WEIGHT
-                </span>
-                <span className="font-mono text-lg tabular-nums">
-                  {formatBytes(result.totalByteWeight)}
-                </span>
-              </div>
-            </div>
-
-            {/* finding */}
-            <div>
-              <div className="font-mono text-[11px] tracking-[0.14em] text-[var(--color-text-muted)] mb-2">
-                FINDING
-              </div>
-              {result.ai ? (
-                <p className="text-sm leading-relaxed">{result.ai.summary}</p>
-              ) : (
-                <div className="rounded-[4px] border border-[var(--color-flag)] bg-[var(--color-flag)]/[0.06] px-4 py-3">
-                  <p className="text-sm leading-relaxed text-[var(--color-text)]">
-                    AI summary unavailable
-                    {result.aiError ? `: ${result.aiError}` : "."} The measured data above and
-                    the fixes below are real PageSpeed Insights output, unaffected by this
-                    failure.
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {/* ranked fixes */}
-            <div>
-              <div className="font-mono text-[11px] tracking-[0.14em] text-[var(--color-text-muted)] mb-3">
-                RANKED FIXES
-              </div>
-              {result.ai && result.ai.recommendations.length > 0 ? (
-                <ol className="flex flex-col">
-                  {result.ai.recommendations.map((rec, i) => (
-                    <li
-                      key={i}
-                      className="flex gap-4 py-4 border-t border-[var(--color-border)] first:border-t-0"
-                    >
-                      <span className="font-mono text-sm text-[var(--color-text-muted)] tabular-nums pt-0.5">
-                        {String(i + 1).padStart(2, "0")}
-                      </span>
-                      <div className="flex-1 flex flex-col gap-1">
-                        <div className="flex items-baseline justify-between gap-3">
-                          <h3 className="text-sm font-medium">{rec.title}</h3>
-                          <span className="font-mono text-xs tabular-nums text-[var(--color-flag)] whitespace-nowrap">
-                            &minus;{rec.estimatedSavingsKB} KB
-                          </span>
-                        </div>
-                        <p className="text-sm text-[var(--color-text-muted)] leading-relaxed">
-                          {rec.explanation}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              ) : !result.ai && result.opportunities.length > 0 ? (
-                <ol className="flex flex-col">
-                  {result.opportunities.slice(0, 5).map((opp, i) => (
-                    <li
-                      key={opp.id}
-                      className="flex gap-4 py-4 border-t border-[var(--color-border)] first:border-t-0"
-                    >
-                      <span className="font-mono text-sm text-[var(--color-text-muted)] tabular-nums pt-0.5">
-                        {String(i + 1).padStart(2, "0")}
-                      </span>
-                      <div className="flex-1 flex flex-col gap-1">
-                        <div className="flex items-baseline justify-between gap-3">
-                          <h3 className="text-sm font-medium">{opp.title}</h3>
-                          <span className="font-mono text-xs tabular-nums text-[var(--color-flag)] whitespace-nowrap">
-                            &minus;{Math.round(opp.overallSavingsBytes / 1024)} KB
-                          </span>
-                        </div>
-                        <p className="text-sm text-[var(--color-text-muted)] leading-relaxed">
-                          Raw PageSpeed Insights audit &mdash; sorted by byte savings.
-                        </p>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              ) : (
-                <p className="text-sm text-[var(--color-text-muted)]">
-                  No major optimization opportunities were detected for this page.
-                </p>
-              )}
-            </div>
-
-            <div className="font-mono text-[10px] tracking-[0.08em] text-[var(--color-text-muted)] pt-2 border-t border-[var(--color-border)]">
-              SOURCES: PAGESPEED INSIGHTS &middot; GREEN WEB FOUNDATION &middot; SUSTAINABLE WEB
-              DESIGN MODEL
-            </div>
-          </div>
+          <ResultsPanel result={result} completedAt={completedAt} onNewScan={newScan} />
         )}
       </div>
     </div>
