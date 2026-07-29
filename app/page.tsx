@@ -175,10 +175,9 @@ export default function Home() {
     <div className="flex flex-col flex-1 bg-[var(--color-bg)] text-[var(--color-text)]">
       <div className="w-full max-w-[720px] mx-auto px-5 sm:px-6 py-10 sm:py-14 flex-1 flex flex-col">
         {/* nameplate */}
-        <div className="flex items-baseline justify-between mb-10 sm:mb-14">
-          <div className="font-mono text-xs tracking-[0.14em] text-[var(--color-text-muted)]">
-            AS&#8209;01 <span className="text-[var(--color-border)]">·</span> ASSAY
-          </div>
+        <div className="flex items-center justify-between mb-10 sm:mb-14">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-full.png" alt="Assay" className="h-[26px] w-auto shrink-0" />
           <div className="font-mono text-[10px] tracking-[0.14em] text-[var(--color-text-muted)] hidden sm:block">
             SITE AUDIT INSTRUMENT
           </div>
