@@ -1,88 +1,54 @@
 # Assay
 
-A sustainability audit tool: paste a website URL and Assay runs a real,
-multi-step pipeline to measure that site's actual environmental footprint,
-then generates a prioritized, specific fix roadmap.
+Paste in a website URL and Assay tells you what that site is actually costing the planet. Not a guess, a real measurement.
 
-This is a hackathon MVP. Every number shown to the user comes from a real
-calculation or real API response — nothing is faked, mocked, or hardcoded.
-If a step fails, the app shows a clear error instead of silently falling
-back to fake data.
+It runs a real pipeline: pulls actual performance data, checks if the site's host runs on renewable energy, calculates real carbon emissions using a peer-reviewed model, and then hands you a ranked list of fixes that would actually move the needle, not generic "optimize your images" advice.
 
-## How it works
+This is a hackathon build, so keep that in mind. But every number on the results page is real. Nothing here is faked, mocked, or hardcoded. If a step fails, you'll see a clear error instead of the app quietly making something up.
 
-1. **Validate input** — the submitted string is checked and normalized into a URL.
-2. **Measure real performance data** — [Google PageSpeed Insights](https://developers.google.com/speed/docs/insights/v5/get-started)
-   runs a real Lighthouse audit against the URL and returns total page byte
-   weight plus a list of concrete optimization opportunities (unused JS,
-   unoptimized images, render-blocking resources, etc.), each with a real
-   byte-savings figure.
-3. **Check green hosting** — the [Green Web Foundation](https://www.thegreenwebfoundation.org/)
-   Green Web Check API reports whether the site's host is verified as running
-   on green energy.
-4. **Calculate CO2 emissions** — [`@tgwf/co2`](https://developers.thegreenwebfoundation.org/co2js/),
-   the Green Web Foundation's peer-reviewed carbon estimation library, applies
-   the **Sustainable Web Design (SWD) model** to the measured byte weight and
-   green-hosting status to produce real grams of CO2e per page visit.
-5. **Benchmark comparison** — the measured page weight is compared against a
-   static reference average (2 MB), expressed as a percentage heavier/lighter
-   than a typical page. This reference figure is illustrative, not live data.
-6. **AI synthesis** — Gemini (`gemini-2.5-flash-lite`, Google AI Studio API)
-   is given all of the real data collected above and asked to rank the
-   optimization opportunities by actual impact, write specific plain-language
-   recommendations referencing the real byte-savings numbers, and summarize
-   the site's footprint. The model is instructed to only reference the real
-   numbers provided — it does not invent statistics.
-7. **Return the report** — raw metrics, green hosting info, the CO2 number,
-   benchmark comparison, and the AI-generated summary and recommendations are
-   returned together and rendered on the results page.
+## How it actually works
 
-## Tech stack
+1. **Clean up the input.** Whatever URL you paste gets validated and normalized.
+2. **Measure the real thing.** [Google PageSpeed Insights](https://developers.google.com/speed/docs/insights/v5/get-started) runs an actual Lighthouse audit on the site and hands back total page weight plus a list of concrete problems: unused JavaScript, unoptimized images, render-blocking resources, each with a real byte-savings number attached.
+3. **Check if the hosting is green.** The [Green Web Foundation](https://www.thegreenwebfoundation.org/) has a public database of which hosts run on renewable energy. We check the site against it.
+4. **Do the actual carbon math.** [`@tgwf/co2`](https://developers.thegreenwebfoundation.org/co2js/) is a real, peer-reviewed library from the Green Web Foundation that implements the **Sustainable Web Design model**. We feed it the byte weight and green-hosting status and get back real grams of CO2 per visit.
+5. **Compare it to something.** A raw number doesn't mean much on its own, so we compare the page weight against a typical webpage (2 MB, a commonly cited average) and show it as a percentage heavier or lighter. Worth being upfront: this reference figure is a static benchmark, not a live dataset.
+6. **Let AI make sense of it.** Gemini (`gemini-2.5-flash-lite`) takes everything collected above and does the part a human would otherwise have to do manually: ranks the opportunities by actual impact and writes specific recommendations that reference the real numbers, not boilerplate advice. It's told explicitly to only work with the real data it's given, not invent anything.
+7. **Show the report.** Everything comes together on one results page: the CO2 number, the green-hosting badge, the benchmark comparison, and the AI's prioritized fix list.
+
+## Built with
 
 - Next.js (App Router) + TypeScript
 - Tailwind CSS
-- Next.js API routes (single pipeline route: `app/api/audit/route.ts`)
-- `@tgwf/co2` for the real carbon math
-- Google Gemini API (`gemini-2.5-flash-lite`) for the AI synthesis step
+- A single pipeline route: `app/api/audit/route.ts`
+- `@tgwf/co2` for the real carbon calculations
+- Gemini API for the synthesis step
 
-## Running locally
+## Running it yourself
 
-1. Install dependencies:
+**1. Install dependencies**
+```bash
+npm install
+```
 
-   ```bash
-   npm install
-   ```
+**2. Set up your own API keys**
+```bash
+cp .env.example .env.local
+```
+Then fill in:
+- **`GOOGLE_PAGESPEED_API_KEY`** — free from [Google Cloud Console](https://console.cloud.google.com/). Create a project, enable the "PageSpeed Insights API," then grab a key under APIs & Services → Credentials.
+- **`GEMINI_API_KEY`** — free from [Google AI Studio](https://aistudio.google.com/apikey).
 
-2. Copy the example env file and fill in your own keys:
+`.env.local` is gitignored and never gets committed. Don't paste real keys anywhere else, including `.env.example`.
 
-   ```bash
-   cp .env.example .env.local
-   ```
+**3. Run it**
+```bash
+npm run dev
+```
+Then open [http://localhost:3000](http://localhost:3000).
 
-   - **`GOOGLE_PAGESPEED_API_KEY`** — free from
-     [Google Cloud Console](https://console.cloud.google.com/): create a
-     project, enable the "PageSpeed Insights API", then create an API key
-     under APIs & Services → Credentials.
-   - **`GEMINI_API_KEY`** — free from [Google AI Studio](https://aistudio.google.com/apikey).
+## A few things worth knowing
 
-   `.env.local` is gitignored and never committed. Never paste real keys into
-   `.env.example` or any other tracked file.
-
-3. Run the dev server:
-
-   ```bash
-   npm run dev
-   ```
-
-   Open [http://localhost:3000](http://localhost:3000).
-
-## Notes
-
-- A PageSpeed Insights scan can take 10–30 seconds; the UI shows a loading
-  state that accounts for this.
-- Invalid URLs, PageSpeed failures (site down, blocking bots, etc.), and
-  green-hosting-check failures are each handled with a distinct,
-  human-readable error rather than a raw stack trace or fake fallback data.
-- Deployment target: Vercel. Set `GOOGLE_PAGESPEED_API_KEY` and
-  `GEMINI_API_KEY` as environment variables in the Vercel project
-  settings — do not commit them.
+- PageSpeed scans aren't instant. Expect 10 to 30 seconds. The loading state accounts for this, so it's not broken, just working.
+- Bad URLs, sites that block the scanner, or a green-hosting check that fails all get their own clear, specific error message. Never a raw crash, and never fake data pretending to be real.
+- Meant to run on Vercel. Set both API keys as environment variables in your Vercel project settings, never commit them.
