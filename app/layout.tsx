@@ -15,9 +15,9 @@ const plexSans = IBM_Plex_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Assay — Site Audit Instrument",
+  title: "Assay — Website Carbon Diagnostic",
   description:
-    "Measures a website's real page weight, CO2 per visit, and green-hosting status via PageSpeed Insights, the Green Web Foundation, and the Sustainable Web Design CO2 model.",
+    "Find a website's carbon footprint, which specific assets are causing it, and exactly what to change to fix it — measured page weight, modeled emissions.",
 };
 
 export default function RootLayout({

@@ -22,7 +22,7 @@ export interface StageMeta {
 
 export const STAGES: StageMeta[] = [
   { id: "validate", label: "VALIDATE URL" },
-  { id: "pagespeed", label: "PAGESPEED SCAN", note: "up to 30s" },
+  { id: "pagespeed", label: "PAGESPEED SCAN" },
   { id: "greenhost", label: "GREEN HOST CHECK" },
   { id: "co2", label: "CO2 CALCULATION" },
   { id: "benchmark", label: "BENCHMARK COMPARE" },

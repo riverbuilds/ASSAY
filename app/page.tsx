@@ -113,7 +113,7 @@ export default function Home() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo-full.png" alt="Assay" className="h-[26px] w-auto shrink-0" />
           <div className="font-mono text-[10px] tracking-[0.14em] text-[var(--color-text-muted)] hidden sm:block">
-            SITE AUDIT INSTRUMENT
+            WEBSITE CARBON DIAGNOSTIC
           </div>
         </div>
 
@@ -152,11 +152,24 @@ export default function Home() {
         </form>
 
         {phase === "idle" && (
-          <p className="mt-4 text-sm text-[var(--color-text-muted)] leading-relaxed max-w-[52ch]">
-            Runs a live PageSpeed Insights scan, checks Green Web Foundation hosting data, and
-            calculates CO2 per visit using the Sustainable Web Design model. Takes up to 30
-            seconds &mdash; most of that is the PageSpeed scan.
-          </p>
+          <div className="mt-4 flex flex-col gap-3 max-w-[52ch]">
+            <p className="text-sm leading-relaxed">
+              Enter a URL to find out its carbon footprint, which specific assets are causing
+              it, and what to change to fix it.
+            </p>
+            <p className="text-sm text-[var(--color-text-muted)] leading-relaxed">
+              Page weight and hosting status are measured directly, via a live PageSpeed
+              Insights scan and the Green Web Foundation&rsquo;s hosting database. CO2 per visit
+              is modeled from that weight, using the Green Web Foundation&rsquo;s own
+              Sustainable Web Design reference implementation &mdash; not our interpretation of
+              the model.
+            </p>
+            <p className="text-sm text-[var(--color-text-muted)] leading-relaxed">
+              Runs in stages &mdash; performance scan, hosting check, carbon calculation, then a
+              pass that reads the results and writes up what to fix. The performance scan is
+              the slow, variable part; the rest is fast.
+            </p>
+          </div>
         )}
 
         {runningOrDone && <StepTracker steps={steps} />}
