@@ -20,11 +20,16 @@ export interface PageSpeedResult {
 // be turned into a clean error response, since headers are already sent
 // (see the route file for that failure mode). This soft timeout means we
 // fail on our own terms, with an honest message, before that happens.
-// PSI itself is the long pole (observed 5s-100s+ in testing) — the other
-// stages (green check, CO2 calc, AI synthesis) are fast by comparison, so
-// this needs meaningful headroom below maxDuration, not half of it.
-// If maxDuration changes, reconsider this value too.
-const PSI_TIMEOUT_MS = 50_000;
+// PSI itself is the long pole (observed 5s-107s in testing, worst case so
+// far well under two minutes) — the other stages (green check, CO2 calc,
+// AI synthesis, with its one retry) are fast by comparison, on the order
+// of a few seconds combined even in a slow case. maxDuration is 300s
+// (confirmed 2026-07-29 — Fluid Compute is on for this project); this
+// leaves a full minute of margin for the rest of the pipeline plus safety
+// margin on top of that, while still being generous enough that PSI is
+// very unlikely to ever legitimately hit it. If maxDuration changes,
+// reconsider this value too.
+const PSI_TIMEOUT_MS = 240_000;
 
 export async function runPageSpeed(url: string): Promise<PageSpeedResult> {
   const apiKey = process.env.GOOGLE_PAGESPEED_API_KEY;
