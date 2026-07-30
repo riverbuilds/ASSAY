@@ -17,6 +17,23 @@ export default function Home() {
   const [completedAt, setCompletedAt] = useState<Date | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // A top-level failure (network loss, or the server killed mid-stream by
+  // the platform's execution limit) can arrive without a preceding
+  // step-level error event for whatever was in flight — the connection can
+  // die before the server gets a chance to send one. Without this, that
+  // step stays stuck showing "active" (mid-pulse) forever, sitting right
+  // next to an error message that says the audit failed. Resolve it to a
+  // failed state explicitly whenever we surface a fatal error.
+  function failActiveSteps() {
+    setSteps((prev) => {
+      const next = { ...prev };
+      for (const id of Object.keys(next) as StageId[]) {
+        if (next[id] === "active") next[id] = "error";
+      }
+      return next;
+    });
+  }
+
   function handleEvent(evt: AuditStreamEvent) {
     if (evt.type === "step") {
       setSteps((prev) => ({
@@ -30,6 +47,7 @@ export default function Home() {
     } else if (evt.type === "error") {
       setError(evt.message ?? "The audit failed unexpectedly.");
       setPhase("error");
+      failActiveSteps();
     }
   }
 
@@ -90,8 +108,15 @@ export default function Home() {
         }
       }
     } catch {
-      setError("Lost connection to the audit service. Check your connection and try again.");
+      // We can't know for certain why the connection died from here — real
+      // network loss and the server being killed by the platform's
+      // execution limit look identical to the client. Say what actually
+      // happened without presuming a cause we can't confirm.
+      setError(
+        "The audit was interrupted before it finished. This can happen if the run took too long or the connection dropped. Try again."
+      );
       setPhase("error");
+      failActiveSteps();
     }
   }
 
@@ -103,7 +128,11 @@ export default function Home() {
     requestAnimationFrame(() => inputRef.current?.focus());
   }
 
-  const runningOrDone = phase === "running" || phase === "done" || phase === "error";
+  // Deliberately not called "runningOrDone" — it needs to cover the error
+  // phase too, and a name implying success for a failed run was exactly
+  // the kind of mismatch that let the frozen-step-tracker bug above ship
+  // unnoticed. True whenever there's a run to show something about.
+  const showStepTracker = phase !== "idle";
 
   return (
     <div className="flex flex-col flex-1 bg-[var(--color-bg)] text-[var(--color-text)]">
@@ -172,7 +201,7 @@ export default function Home() {
           </div>
         )}
 
-        {runningOrDone && <StepTracker steps={steps} />}
+        {showStepTracker && <StepTracker steps={steps} />}
 
         {phase === "error" && error && (
           <div className="mt-8 rounded-[4px] border border-[var(--color-flag)] bg-[var(--color-flag)]/[0.06] px-4 py-4">

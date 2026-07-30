@@ -15,6 +15,17 @@ export interface PageSpeedResult {
   waterfall: WaterfallData;
 }
 
+// Vercel will kill the whole function at app/api/audit/route.ts's
+// maxDuration regardless of what we do — a mid-stream platform kill can't
+// be turned into a clean error response, since headers are already sent
+// (see the route file for that failure mode). This soft timeout means we
+// fail on our own terms, with an honest message, before that happens.
+// PSI itself is the long pole (observed 5s-100s+ in testing) — the other
+// stages (green check, CO2 calc, AI synthesis) are fast by comparison, so
+// this needs meaningful headroom below maxDuration, not half of it.
+// If maxDuration changes, reconsider this value too.
+const PSI_TIMEOUT_MS = 50_000;
+
 export async function runPageSpeed(url: string): Promise<PageSpeedResult> {
   const apiKey = process.env.GOOGLE_PAGESPEED_API_KEY;
   if (!apiKey) {
@@ -25,13 +36,25 @@ export async function runPageSpeed(url: string): Promise<PageSpeedResult> {
     url
   )}&key=${apiKey}&category=performance`;
 
+  const timeoutController = new AbortController();
+  const timeoutId = setTimeout(() => timeoutController.abort(), PSI_TIMEOUT_MS);
+
   let res: Response;
   try {
-    res = await fetch(endpoint, { method: "GET" });
-  } catch {
+    res = await fetch(endpoint, { method: "GET", signal: timeoutController.signal });
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") {
+      throw new Error(
+        `The performance scan took longer than we allow (${Math.round(
+          PSI_TIMEOUT_MS / 1000
+        )}s) and was stopped. PageSpeed Insights is sometimes slow for heavier sites — try again.`
+      );
+    }
     throw new Error(
       "Could not reach Google PageSpeed Insights. Check your network connection and try again."
     );
+  } finally {
+    clearTimeout(timeoutId);
   }
 
   if (!res.ok) {

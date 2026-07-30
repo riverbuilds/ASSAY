@@ -8,7 +8,20 @@ import { runAiSynthesis } from "@/lib/ai/synthesis";
 import { StageId } from "@/lib/audit/stages";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60; // PSI alone can take up to ~30s; leave headroom for the AI pass on top.
+// Vercel's actual ceiling here depends on plan/Fluid Compute status — being
+// verified as of 2026-07-29 (Hobby without Fluid Compute: 60s hard cap;
+// with Fluid Compute: up to 300s). Keep this at or below whatever that
+// turns out to be, and see PSI_TIMEOUT_MS in lib/measurement/pagespeed.ts,
+// which must stay meaningfully below this value — that's what makes the
+// pipeline fail on its own terms instead of getting killed mid-stream.
+//
+// If this pipeline ever needs to run longer than any plan's ceiling
+// allows, the fix is the same background-job + client-polling architecture
+// already planned for the whole-site crawl (v2 task #17) — a job record,
+// async processing, client polls for status. Build that once and point
+// both this single-audit pipeline and the crawl at it, rather than
+// duplicating the pattern.
+export const maxDuration = 60;
 
 const RATE_LIMIT_MAX_REQUESTS = 5;
 const RATE_LIMIT_WINDOW_MS = 60_000;
